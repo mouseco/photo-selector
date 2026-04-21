@@ -12,6 +12,25 @@ CACHE_FILE = BASE_DIR / "pipeline_cache.pkl"
 
 app = Flask(__name__, template_folder=str(BASE_DIR / "templates"))
 
+# /file/ 라우트에서 접근을 허용할 루트 경로 집합
+# 파이프라인 실행 또는 캐시 로드 시 소스 폴더가 동적으로 추가됨
+_allowed_roots: set[Path] = {BASE_DIR / "thumbnails"}
+
+
+def _allow_folder(folder: str):
+    """폴더를 허용 목록에 추가 (파이프라인 실행 시 호출)."""
+    p = Path(folder).resolve()
+    if p.is_dir():
+        _allowed_roots.add(p)
+
+
+def _is_allowed_path(p: Path) -> bool:
+    resolved = p.resolve()
+    return any(
+        resolved == root.resolve() or root.resolve() in resolved.parents
+        for root in _allowed_roots
+    )
+
 _state = {
     "running": False,
     "log_q":   queue.Queue(),
@@ -57,6 +76,9 @@ def _load_scenes():
         with open(CACHE_FILE, "rb") as f:
             cache = pickle.load(f)
         all_scenes = cache["all_scenes"]
+        if all_scenes:
+            sample = all_scenes[0]["ai_pick"]
+            _allow_folder(str(Path(sample).parent))
         scenes_sorted = sorted(all_scenes, key=lambda s: ps.get_exif_datetime(s["ai_pick"]))
         thumb_map = ps.generate_thumbnails(scenes_sorted)
         return _to_app_scenes(scenes_sorted, thumb_map)
@@ -135,6 +157,7 @@ def run_pipeline():
         except: pass
     _state.update({"running": True, "error": None, "scenes": None})
 
+    _allow_folder(folder)
     threading.Thread(target=_pipeline_thread, args=(folder,), daemon=True).start()
     return jsonify({"ok": True})
 
@@ -196,6 +219,8 @@ def export_photos():
 @app.route("/file/<path:filepath>")
 def serve_file(filepath):
     p = Path(filepath)
+    if not _is_allowed_path(p):
+        return "", 403
     if p.exists():
         return send_file(str(p))
     return "", 404
@@ -224,4 +249,4 @@ if __name__ == "__main__":
     print("=" * 52)
     import webbrowser
     threading.Timer(1.2, lambda: webbrowser.open("http://localhost:5000")).start()
-    app.run(debug=False, port=5000, threaded=True, use_reloader=False)
+    app.run(host="127.0.0.1", debug=False, port=5000, threaded=True, use_reloader=False)
