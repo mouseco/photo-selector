@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>Photo Selector</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: #0d0d0d; color: #ddd; font-family: 'Segoe UI', sans-serif; }
+
+/* ── 공통 ── */
+.btn {
+  padding: 7px 16px; border-radius: 7px; border: 1px solid #2d2d2d;
+  background: #181818; color: #ccc; cursor: pointer; font-size: 0.82rem; font-weight: 600;
+  transition: background .1s;
+}
+.btn:hover:not(:disabled) { background: #252525; }
+.btn:disabled { opacity: 0.3; cursor: default; }
+.btn-primary { background: #1d4ed8; color: #fff; border-color: #2563eb; }
+.btn-primary:hover:not(:disabled) { background: #2563eb; }
+.btn-success { background: #166534; color: #4ade80; border-color: #4ade8040; }
+.btn-success:hover:not(:disabled) { background: #15803d; }
+.btn-danger  { background: #1c0f0f; color: #f87171; border-color: #f8717130; }
+
+/* ── 스텝 헤더 ── */
+.app-header {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  background: #0c0c0c; border-bottom: 1px solid #1e1e1e;
+  padding: 0 20px; height: 52px;
+  display: flex; align-items: center; gap: 16px;
+}
+.app-title { font-size: 0.95rem; font-weight: 700; color: #fff; flex-shrink: 0; }
+.steps { display: flex; gap: 4px; }
+.step-dot {
+  padding: 4px 12px; border-radius: 20px; font-size: 0.72rem; font-weight: 700;
+  background: #1a1a1a; color: #444; border: 1px solid #222; cursor: default;
+  transition: all .2s;
+}
+.step-dot.active { background: #1d4ed8; color: #fff; border-color: #2563eb; }
+.step-dot.done   { background: #166534; color: #4ade80; border-color: #4ade8030; }
+.header-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+
+/* ── 페이지 레이아웃 ── */
+.page { display: none; padding-top: 52px; height: 100vh; }
+.page.active { display: flex; flex-direction: column; }
+
+/* ──────────────────────────────────────────────
+   STEP 1: 폴더 선택
+────────────────────────────────────────────── */
+.step1-body {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+}
+.step1-card {
+  background: #141414; border: 1px solid #222; border-radius: 12px;
+  padding: 40px 48px; width: 520px; display: flex; flex-direction: column; gap: 20px;
+}
+.step1-card h2 { font-size: 1.1rem; color: #eee; }
+.step1-card p  { font-size: 0.8rem; color: #555; line-height: 1.5; }
+.folder-row { display: flex; gap: 8px; }
+.folder-input {
+  flex: 1; background: #0d0d0d; border: 1px solid #2a2a2a; border-radius: 7px;
+  color: #ccc; padding: 8px 12px; font-size: 0.82rem; outline: none;
+}
+.folder-input:focus { border-color: #3b82f6; }
+.divider { border: none; border-top: 1px solid #1e1e1e; }
+.step1-actions { display: flex; gap: 8px; }
+
+/* ──────────────────────────────────────────────
+   STEP 2: 분석 진행
+────────────────────────────────────────────── */
+.step2-body {
+  flex: 1; min-height: 0; display: flex; flex-direction: column;
+  padding: 20px 24px; gap: 16px;
+}
+.step2-title { font-size: 0.9rem; color: #aaa; }
+.log-box {
+  flex: 1; min-height: 0; background: #0a0a0a; border: 1px solid #1e1e1e;
+  border-radius: 8px; overflow-y: auto; padding: 14px 16px;
+  font-family: 'Cascadia Code', 'Consolas', monospace; font-size: 0.75rem;
+}
+.log-box::-webkit-scrollbar       { width: 4px; }
+.log-box::-webkit-scrollbar-track { background: #0a0a0a; }
+.log-box::-webkit-scrollbar-thumb { background: #252525; border-radius: 2px; }
+.log-line { color: #666; padding: 1px 0; line-height: 1.6; }
+.log-line.hi  { color: #4ade80; }
+.log-line.err { color: #f87171; }
+
+/* ──────────────────────────────────────────────
+   STEP 3: 씬 검토
+────────────────────────────────────────────── */
+.gallery-header {
+  flex-shrink: 0; background: #0c0c0c; border-bottom: 1px solid #1e1e1e;
+  padding: 8px 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.nav-grp { display: flex; align-items: center; gap: 6px; }
+.nav-btn {
+  padding: 5px 14px; border-radius: 6px; border: 1px solid #2d2d2d;
+  background: #181818; color: #ccc; cursor: pointer; font-size: 0.82rem; font-weight: 600;
+}
+.nav-btn:hover:not(:disabled) { background: #252525; }
+.nav-btn:disabled { opacity: 0.28; cursor: default; }
+.scene-ctr  { font-size: 0.82rem; color: #888; min-width: 78px; text-align: center; }
+.key-hint   { font-size: 0.68rem; color: #383838; }
+.g-stats    { display: flex; gap: 12px; font-size: 0.76rem; margin-left: auto; }
+.st         { color: #4a5568; }
+.st b       { color: #aaa; }
+.st-e b     { color: #f87171; }
+.st-s b     { color: #4ade80; }
+
+/* ── Nav view ── */
+.gallery-body { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+.preview-col {
+  flex: 1; display: flex; flex-direction: column;
+  background: #090909; border-right: 1px solid #1a1a1a; overflow: hidden; min-width: 0;
+}
+.preview-wrap { flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.preview-wrap img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+.preview-bar {
+  flex-shrink: 0; padding: 6px 12px; background: #0c0c0c; border-top: 1px solid #1a1a1a;
+  display: flex; align-items: center; gap: 8px;
+}
+.prev-name  { font-size: 0.7rem; color: #555; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.prev-score { font-size: 0.72rem; color: #fbbf24; font-weight: 700; flex-shrink: 0; }
+.sel-toggle { padding: 4px 11px; border-radius: 5px; border: 1px solid #2a2a2a; background: #181818; color: #888; cursor: pointer; font-size: 0.72rem; flex-shrink: 0; }
+.sel-toggle.on { background: #0d2015; border-color: #4ade8044; color: #4ade80; }
+.member-col { width: 250px; flex-shrink: 0; overflow-y: auto; background: #0a0a0a; }
+.member-col::-webkit-scrollbar       { width: 4px; }
+.member-col::-webkit-scrollbar-track { background: #0a0a0a; }
+.member-col::-webkit-scrollbar-thumb { background: #202020; border-radius: 2px; }
+.mitem { display: flex; align-items: stretch; border-bottom: 1px solid #141414; cursor: pointer; transition: background .08s; min-height: 70px; }
+.mitem:hover          { background: #141414; }
+.mitem.is-prev        { background: #0d1a2e; }
+.mitem.is-sel         { background: #0c1f12; }
+.mitem.is-prev.is-sel { background: #0d2015; }
+.mitem-thumb { width: 70px; height: 70px; flex-shrink: 0; object-fit: cover; display: block; background: #1a1a1a; }
+.mitem-info  { flex: 1; padding: 5px 8px; display: flex; flex-direction: column; justify-content: center; gap: 3px; overflow: hidden; }
+.mi-score { font-size: 0.68rem; color: #fbbf24; font-weight: 700; }
+.mi-name  { font-size: 0.62rem; color: #555; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mi-tags  { display: flex; gap: 3px; flex-wrap: wrap; }
+.tag { font-size: 0.55rem; font-weight: 700; padding: 1px 4px; border-radius: 3px; }
+.tag-ai  { background: #3d2f0022; color: #fbbf24; border: 1px solid #fbbf2430; }
+.tag-sel { background: #0d2015; color: #4ade80; border: 1px solid #4ade8030; }
+
+/* ── List view ── */
+.list-view {
+  flex: 1; min-height: 0; overflow-y: auto; padding: 10px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  grid-auto-rows: 160px;
+  gap: 8px; align-content: start;
+}
+.lcard {
+  position: relative; border-radius: 7px; overflow: hidden;
+  height: 160px; cursor: pointer; background: #1a1a1a;
+  border: 2px solid transparent; transition: border-color .1s, box-shadow .1s;
+}
+.lcard:hover   { border-color: #555; box-shadow: 0 0 0 1px #555; }
+.lcard.excl    { border-color: #f87171; opacity: 0.4; }
+.lcard.modif   { border-color: #4ade80; }
+.lcard img     { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lcard-foot    {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  background: linear-gradient(transparent, rgba(0,0,0,.82));
+  padding: 18px 6px 6px;
+  display: flex; justify-content: space-between; align-items: flex-end;
+  pointer-events: none;
+}
+.lc-score { font-size: 0.62rem; color: #fbbf24; font-weight: 700; }
+.lc-tag   { font-size: 0.58rem; font-weight: 700; padding: 1px 4px; border-radius: 3px; }
+.lc-excl  { background: rgba(239,68,68,.8); color: #fff; }
+.lc-cnt   { background: rgba(0,0,0,.65); color: #94a3b8; }
+.lc-sel   { background: rgba(74,222,128,.8); color: #111; }
+.lcard-excl-btn {
+  position: absolute; top: 4px; right: 4px;
+  background: rgba(0,0,0,.6); color: #999; border: 1px solid #333;
+  border-radius: 4px; padding: 2px 6px; font-size: 0.62rem;
+  cursor: pointer; opacity: 0; transition: opacity .1s; pointer-events: all;
+}
+.lcard:hover .lcard-excl-btn { opacity: 1; }
+.lcard.excl .lcard-excl-btn  { opacity: 1; color: #4ade80; border-color: #4ade8050; background: rgba(0,0,0,.7); }
+
+/* ── 내보내기 모달 ── */
+.modal-bg {
+  position: fixed; inset: 0; background: rgba(0,0,0,.75);
+  display: flex; align-items: center; justify-content: center; z-index: 200;
+}
+.modal-card {
+  background: #141414; border: 1px solid #2a2a2a; border-radius: 12px;
+  padding: 32px 36px; width: 440px; display: flex; flex-direction: column; gap: 16px;
+}
+.modal-card h3  { font-size: 1rem; color: #eee; }
+.modal-card p   { font-size: 0.8rem; color: #666; }
+.modal-row      { display: flex; gap: 8px; }
+.modal-input    {
+  flex: 1; background: #0d0d0d; border: 1px solid #2a2a2a; border-radius: 7px;
+  color: #ccc; padding: 8px 12px; font-size: 0.82rem; outline: none;
+}
+.modal-input:focus { border-color: #3b82f6; }
+.modal-actions  { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+.modal-result   { text-align: center; padding: 12px; }
+.modal-result .big { font-size: 2rem; font-weight: 700; color: #4ade80; }
+.modal-result p    { font-size: 0.8rem; color: #555; margin-top: 6px; }
+</style>
+</head>
+<body>
+
+<!-- ── 헤더 ── -->
+<header class="app-header">
+  <span class="app-title">📷 Photo Selector</span>
+  <div class="steps">
+    <span class="step-dot active" id="dot-1">1 폴더 선택</span>
+    <span class="step-dot"        id="dot-2">2 분석</span>
+    <span class="step-dot"        id="dot-3">3 씬 검토</span>
+  </div>
+  <div class="header-right" id="gallery-header-btns" style="display:none">
+    <button class="btn btn-danger"  id="btn-excl"  onclick="toggleExcl()">씬 제외</button>
+    <button class="btn"             id="btn-view"  onclick="toggleView()">⊞ 전체 목록</button>
+    <button class="btn btn-success"                onclick="openExportModal()">✅ 최종 선별</button>
+  </div>
+</header>
+
+<!-- ── STEP 1: 폴더 선택 ── -->
+<div class="page active" id="page-1">
+  <div class="step1-body">
+    <div class="step1-card">
+      <h2>사진 폴더 선택</h2>
+      <p>분석할 폴더를 선택하면 AI가 씬을 자동으로 그룹화합니다.<br>중복 제거 없이 눈감음 필터도 적용하지 않습니다.</p>
+      <div class="folder-row">
+        <input class="folder-input" id="folder-input" type="text" placeholder="폴더 경로를 입력하거나 선택하세요…" />
+        <button class="btn" onclick="pickFolder()">📂 선택</button>
+      </div>
+      <hr class="divider">
+      <div class="step1-actions">
+        <button class="btn btn-primary" onclick="runPipeline()" id="btn-run">▶ 분석 시작</button>
+        {% if has_cache %}
+        <button class="btn" onclick="loadCache()" title="이전 분석 결과를 바로 불러옵니다">📋 캐시 불러오기</button>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── STEP 2: 분석 진행 ── -->
+<div class="page" id="page-2">
+  <div class="step2-body">
+    <div class="step2-title" id="step2-title">분석 중…</div>
+    <div class="log-box" id="log-box"></div>
+  </div>
+</div>
+
+<!-- ── STEP 3: 씬 검토 ── -->
+<div class="page" id="page-3">
+  <!-- nav controls (씬 뷰일 때만 보임) -->
+  <div class="gallery-header" id="nav-bar" style="display:none">
+    <div class="nav-grp">
+      <button class="nav-btn" id="btn-prev" onclick="go(-1)">← 이전</button>
+      <span class="scene-ctr" id="scene-ctr"></span>
+      <button class="nav-btn" id="btn-next" onclick="go(1)">다음 →</button>
+    </div>
+    <span class="key-hint">← → 씬 이동 / ↑ ↓ 씬 내 사진</span>
+    <div class="g-stats">
+      <span class="st">씬 <b id="st-total">0</b></span>
+      <span class="st st-e">제외 <b id="st-excl">0</b></span>
+      <span class="st st-s">선택 <b id="st-sel">0</b></span>
+    </div>
+  </div>
+
+  <!-- nav view -->
+  <div class="gallery-body" id="nav-view" style="display:none">
+    <div class="preview-col">
+      <div class="preview-wrap">
+        <img id="prev-img" src="" onerror="this.style.opacity='.1'">
+      </div>
+      <div class="preview-bar">
+        <span class="prev-name"  id="prev-name">—</span>
+        <span class="prev-score" id="prev-score"></span>
+        <button class="sel-toggle" id="sel-toggle" onclick="toggleSel()">선택</button>
+      </div>
+    </div>
+    <div class="member-col" id="member-col"></div>
+  </div>
+
+  <!-- list view -->
+  <div class="list-view" id="list-view"></div>
+</div>
+
+<!-- ── 내보내기 모달 ── -->
+<div class="modal-bg" id="export-modal" style="display:none">
+  <div class="modal-card" id="modal-inner">
+    <h3>✅ 최종 선별 내보내기</h3>
+    <p id="export-desc">저장할 폴더를 선택하고 내보내기를 실행합니다.</p>
+    <div class="modal-row">
+      <input class="modal-input" id="output-input" type="text" placeholder="저장 폴더 경로…" />
+      <button class="btn" onclick="pickOutputFolder()">📂</button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeExportModal()">취소</button>
+      <button class="btn btn-success" onclick="doExport()">내보내기</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const scenes = [];
+const fb     = {};
+let   si     = 0;
+let   pmi    = 0;
+let   mode   = 'list';
+
+// ── 스텝 전환 ──────────────────────────────────────────────────────────────────
+
+function goStep(n) {
+  document.querySelectorAll('.page').forEach((p, i) => p.classList.toggle('active', i + 1 === n));
+  document.querySelectorAll('.step-dot').forEach((d, i) => {
+    d.classList.toggle('active', i + 1 === n);
+    if (i + 1 < n) d.classList.add('done'); else d.classList.remove('done');
+  });
+  document.getElementById('gallery-header-btns').style.display = n === 3 ? 'flex' : 'none';
+}
+
+// ── STEP 1 ─────────────────────────────────────────────────────────────────────
+
+async function pickFolder() {
+  const res  = await fetch('/api/pick-folder');
+  const data = await res.json();
+  if (data.path) document.getElementById('folder-input').value = data.path;
+}
+
+async function runPipeline() {
+  const folder = document.getElementById('folder-input').value.trim();
+  if (!folder) { alert('폴더를 선택하세요'); return; }
+  document.getElementById('btn-run').disabled = true;
+  goStep(2);
+  document.getElementById('step2-title').textContent = '분석 중…';
+  document.getElementById('log-box').innerHTML = '';
+
+  const r = await fetch('/api/run-pipeline', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ folder }),
+  });
+  if (!r.ok) {
+    const e = await r.json();
+    appendLog('오류: ' + e.error, 'err');
+    document.getElementById('btn-run').disabled = false;
+    return;
+  }
+  streamLog();
+}
+
+async function loadCache() {
+  goStep(2);
+  document.getElementById('step2-title').textContent = '캐시 불러오는 중…';
+  appendLog('캐시에서 씬 데이터를 로드합니다…', 'hi');
+  await loadScenesAndGo();
+}
+
+// ── STEP 2 ─────────────────────────────────────────────────────────────────────
+
+function appendLog(text, cls = '') {
+  const box  = document.getElementById('log-box');
+  const line = document.createElement('div');
+  line.className = 'log-line' + (cls ? ' ' + cls : '');
+  line.textContent = text;
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+}
+
+function streamLog() {
+  const es = new EventSource('/api/log-stream');
+  es.onmessage = async e => {
+    const msg = e.data;
+    if (!msg) return;
+    if (msg === '__DONE__') {
+      es.close();
+      appendLog('분석 완료!', 'hi');
+      document.getElementById('step2-title').textContent = '분석 완료';
+      await loadScenesAndGo();
+    } else if (msg === '__ERROR__') {
+      es.close();
+      appendLog('오류가 발생했습니다', 'err');
+      document.getElementById('btn-run').disabled = false;
+    } else {
+      const cls = msg.includes('완료') || msg.includes('→') ? 'hi' : '';
+      appendLog(msg, cls);
+    }
+  };
+  es.onerror = () => { es.close(); };
+}
+
+async function loadScenesAndGo() {
+  const res = await fetch('/api/scenes');
+  const data = await res.json();
+  if (!Array.isArray(data) || data.length === 0) {
+    appendLog('씬 데이터를 불러올 수 없습니다', 'err');
+    return;
+  }
+  scenes.length = 0;
+  data.forEach(s => scenes.push(s));
+  goStep(3);
+  setMode('list');
+}
+
+// ── STEP 3: 갤러리 ─────────────────────────────────────────────────────────────
+
+function getSel(sid)  { const v = fb[sid]; return (!v || v === '__exclude__') ? [] : v; }
+function isExcl(sid)  { return fb[sid] === '__exclude__'; }
+
+function updateStats() {
+  const nExcl = Object.values(fb).filter(v => v === '__exclude__').length;
+  const nSel  = Object.values(fb).filter(v => Array.isArray(v)).reduce((a, v) => a + v.length, 0);
+  document.getElementById('st-total').textContent = scenes.length;
+  document.getElementById('st-excl').textContent  = nExcl;
+  document.getElementById('st-sel').textContent   = nSel || '—';
+}
+
+function setMode(m) {
+  mode = m;
+  const isNav = m === 'nav';
+  document.getElementById('nav-bar').style.display   = isNav ? 'flex'  : 'none';
+  document.getElementById('nav-view').style.display  = isNav ? 'flex'  : 'none';
+  document.getElementById('list-view').style.display = isNav ? 'none'  : 'grid';
+  document.getElementById('btn-view').textContent = isNav ? '⊞ 전체 목록' : '← 씬 뷰';
+  document.getElementById('btn-excl').style.display = isNav ? '' : 'none';
+  if (isNav) renderNav(); else renderList();
+}
+
+function toggleView() { setMode(mode === 'nav' ? 'list' : 'nav'); }
+
+// ── Nav view ───────────────────────────────────────────────────────────────────
+
+function renderNav() {
+  if (!scenes.length) return;
+  const s   = scenes[si];
+  const sid = s.scene_id;
+  const sel = getSel(sid);
+  const excl = isExcl(sid);
+  document.getElementById('scene-ctr').textContent = `${si + 1} / ${scenes.length}`;
+  document.getElementById('btn-prev').disabled = (si === 0);
+  document.getElementById('btn-next').disabled = (si === scenes.length - 1);
+  const eb = document.getElementById('btn-excl');
+  eb.textContent  = excl ? '↩ 제외 취소' : '씬 제외';
+  eb.className    = 'btn' + (excl ? ' btn-danger' : ' btn-danger');
+  const m = s.members[pmi] || s.members[0];
+  setPreview(m, sel);
+  document.getElementById('member-col').innerHTML = s.members.map((mem, mi) => {
+    const isAI  = mem.path === s.ai_pick;
+    const isSel = sel.includes(mem.path);
+    const isPv  = mi === pmi;
+    let cls = 'mitem' + (isPv ? ' is-prev' : '') + (isSel ? ' is-sel' : '');
+    return `<div class="${cls}" onclick="clickMember(${mi})" onmouseenter="hoverMember(${mi})">
+      <img class="mitem-thumb" loading="lazy" src="${mem.thumb_url}" onerror="this.src='${mem.url}'">
+      <div class="mitem-info">
+        <span class="mi-score">★ ${mem.score.toFixed(3)}</span>
+        <span class="mi-name">${mem.name}</span>
+        <div class="mi-tags">
+          ${isAI  ? '<span class="tag tag-ai">AI 추천</span>' : ''}
+          ${isSel ? '<span class="tag tag-sel">✓ 선택</span>' : ''}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  updateStats();
+}
+
+function setPreview(m, sel) {
+  const img = document.getElementById('prev-img');
+  img.style.opacity = '';
+  img.src = m.url;
+  document.getElementById('prev-name').textContent  = m.name;
+  document.getElementById('prev-score').textContent = `★ ${m.score.toFixed(3)}`;
+  const isSel = sel.includes(m.path);
+  const tb = document.getElementById('sel-toggle');
+  tb.textContent = isSel ? '✓ 선택 해제' : '이 사진 선택';
+  tb.className   = 'sel-toggle' + (isSel ? ' on' : '');
+}
+
+function hoverMember(mi) {
+  pmi = mi;
+  const s = scenes[si];
+  setPreview(s.members[mi], getSel(s.scene_id));
+  document.querySelectorAll('.mitem').forEach((el, i) => el.classList.toggle('is-prev', i === mi));
+}
+
+function clickMember(mi) {
+  const s   = scenes[si];
+  const sid = s.scene_id;
+  const path = s.members[mi].path;
+  let sel = getSel(sid);
+  if (sel.includes(path)) sel = sel.filter(p => p !== path);
+  else                    sel = [...sel, path];
+  if (sel.length === 0) delete fb[sid];
+  else                  fb[sid] = sel;
+  pmi = mi;
+  renderNav();
+  const items = document.querySelectorAll('.mitem');
+  if (items[mi]) items[mi].scrollIntoView({ block: 'nearest' });
+}
+
+function toggleSel()  { clickMember(pmi); }
+
+function go(dir) {
+  const next = si + dir;
+  if (next < 0 || next >= scenes.length) return;
+  si = next; pmi = 0;
+  renderNav();
+  document.getElementById('member-col').scrollTop = 0;
+}
+
+function goMember(dir) {
+  const next = pmi + dir;
+  if (next < 0 || next >= scenes[si].members.length) return;
+  hoverMember(next);
+  const items = document.querySelectorAll('.mitem');
+  if (items[next]) items[next].scrollIntoView({ block: 'nearest' });
+}
+
+function toggleExcl() {
+  const sid = scenes[si].scene_id;
+  if (fb[sid] === '__exclude__') delete fb[sid];
+  else                           fb[sid] = '__exclude__';
+  renderNav();
+}
+
+document.addEventListener('keydown', e => {
+  if (mode !== 'nav') return;
+  if (e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
+  if (e.key === 'ArrowLeft')  { e.preventDefault(); go(-1); }
+  if (e.key === 'ArrowDown')  { e.preventDefault(); goMember(1); }
+  if (e.key === 'ArrowUp')    { e.preventDefault(); goMember(-1); }
+});
+
+// ── List view ─────────────────────────────────────────────────────────────────
+
+function renderList() {
+  const lv = document.getElementById('list-view');
+  lv.innerHTML = scenes.map((s, idx) => {
+    const excl = isExcl(s.scene_id);
+    const sel  = getSel(s.scene_id);
+    let cls = 'lcard' + (excl ? ' excl' : sel.length > 0 ? ' modif' : '');
+    const tagHtml = excl
+      ? '<span class="lc-tag lc-excl">제외</span>'
+      : sel.length > 0
+        ? `<span class="lc-tag lc-sel">${sel.length}선택</span>`
+        : s.members.length > 1
+          ? `<span class="lc-tag lc-cnt">${s.members.length}장</span>`
+          : '';
+    return `<div class="${cls}" id="lc-${s.scene_id}" onclick="listCardClick(${idx}, event)">
+      <img loading="lazy" src="${s.ai_pick_thumb_url}" onerror="this.src='${s.ai_pick_url}'">
+      <button class="lcard-excl-btn" onclick="event.stopPropagation();quickExcl(${s.scene_id})">${excl ? '↩' : '✕'}</button>
+      <div class="lcard-foot">
+        <span class="lc-score">★${s.score.toFixed(2)}</span>
+        ${tagHtml}
+      </div>
+    </div>`;
+  }).join('');
+  updateStats();
+}
+
+function listCardClick(idx) {
+  si = idx; pmi = 0;
+  setMode('nav');
+}
+
+function quickExcl(sid) {
+  if (fb[sid] === '__exclude__') delete fb[sid];
+  else                           fb[sid] = '__exclude__';
+  const card = document.getElementById('lc-' + sid);
+  if (!card) return;
+  const excl = isExcl(sid);
+  const sel  = getSel(sid);
+  card.className = 'lcard' + (excl ? ' excl' : sel.length > 0 ? ' modif' : '');
+  const btn = card.querySelector('.lcard-excl-btn');
+  if (btn) btn.textContent = excl ? '↩' : '✕';
+  const foot = card.querySelector('.lcard-foot');
+  if (foot) {
+    const t = foot.querySelector('.lc-tag');
+    if (t) t.remove();
+    if (excl) {
+      const span = document.createElement('span');
+      span.className = 'lc-tag lc-excl'; span.textContent = '제외';
+      foot.appendChild(span);
+    }
+  }
+  updateStats();
+}
+
+// ── 내보내기 ──────────────────────────────────────────────────────────────────
+
+function openExportModal() {
+  const exclN = Object.values(fb).filter(v => v === '__exclude__').length;
+  document.getElementById('export-desc').textContent =
+    `총 ${scenes.length - exclN}개 씬을 내보냅니다. (제외: ${exclN}개)`;
+  document.getElementById('modal-inner').innerHTML = document.getElementById('modal-inner').innerHTML;
+  document.getElementById('export-modal').style.display = 'flex';
+  // Re-render since innerHTML was reset
+  renderModalContent(exclN);
+}
+
+function renderModalContent(exclN) {
+  document.getElementById('modal-inner').innerHTML = `
+    <h3>✅ 최종 선별 내보내기</h3>
+    <p>총 ${scenes.length - exclN}개 씬을 내보냅니다. (제외: ${exclN}개)</p>
+    <div class="modal-row">
+      <input class="modal-input" id="output-input" type="text" placeholder="저장 폴더 경로…" />
+      <button class="btn" onclick="pickOutputFolder()">📂</button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeExportModal()">취소</button>
+      <button class="btn btn-success" onclick="doExport()">내보내기</button>
+    </div>`;
+}
+
+function closeExportModal() {
+  document.getElementById('export-modal').style.display = 'none';
+}
+
+async function pickOutputFolder() {
+  const res  = await fetch('/api/pick-output-folder');
+  const data = await res.json();
+  const inp  = document.getElementById('output-input');
+  if (inp && data.path) inp.value = data.path;
+}
+
+async function doExport() {
+  const inp = document.getElementById('output-input');
+  const out = inp ? inp.value.trim() : '';
+  if (!out) { alert('저장 폴더를 선택하세요'); return; }
+
+  const btn = document.querySelector('#modal-inner .btn-success');
+  if (btn) { btn.disabled = true; btn.textContent = '내보내는 중…'; }
+
+  const res  = await fetch('/api/export', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ output_folder: out, fb }),
+  });
+  const data = await res.json();
+
+  if (data.ok) {
+    document.getElementById('modal-inner').innerHTML = `
+      <div class="modal-result">
+        <div class="big">${data.copied}장</div>
+        <p>내보내기 완료<br><span style="color:#4ade80;font-size:.75rem">${data.output}</span></p>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" onclick="closeExportModal()">닫기</button>
+      </div>`;
+  } else {
+    alert('오류: ' + (data.error || '알 수 없는 오류'));
+    if (btn) { btn.disabled = false; btn.textContent = '내보내기'; }
+  }
+}
+</script>
+</body>
+</html>
